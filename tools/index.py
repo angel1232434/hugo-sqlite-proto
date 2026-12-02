@@ -11,6 +11,7 @@ consulta con SQL para exportar tres ficheros:
 La base de datos NO se despliega: public/ contiene solo ficheros estáticos.
 """
 
+import argparse
 import json
 import re
 import sqlite3
@@ -132,9 +133,12 @@ def read_page(path):
     }
 
 
-def read_all():
+def read_all(include_drafts=False):
     files = (p for p in sorted(CONTENT.rglob("*.md")) if p.name != "_index.md")
-    return [page for page in map(read_page, files) if not page["draft"]]
+    return [
+        page for page in map(read_page, files)
+        if include_drafts or not page["draft"]
+    ]
 
 
 def build_db(pages):
@@ -161,9 +165,16 @@ def export(con, query, out):
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="Indexa content/ en SQLite y exporta JSON estático.")
+    parser.add_argument(
+        "--drafts", action="store_true",
+        help="Incluir páginas con draft: true (para coincidir con hugo server -D)")
+    args = parser.parse_args()
+
     if not CONTENT.is_dir():
         sys.exit("index.py: ejecútalo desde la raíz del repo (make index)")
-    pages = read_all()
+    pages = read_all(include_drafts=args.drafts)
     con = build_db(pages)
     export(con, Q_SEARCH, OUT_SEARCH)
     export(con, Q_TAGS, OUT_TAGS)
