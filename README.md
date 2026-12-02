@@ -17,11 +17,12 @@ Ese comando detecta cambios en `content/` y `layouts/` y reconstruye el sitio au
 ```
 content/*.md --> tools/index.py --> build/site.db --+--> static/search.json --> navegador (search.js)
  (Markdown)       (parsea + INSERT)   (SQLite, local) +--> data/tags.json -----> Hugo (layouts/index.html)
+                                                      +--> data/words.json ----> Hugo (layouts/partials/footer.html)
 
                                      hugo --> public/   <- lo único que se despliega
 ```
 
-`build/`, `static/search.json` y `data/tags.json` están en `.gitignore`: se **regeneran** en cada build.
+`build/`, `static/search.json`, `data/tags.json` y `data/words.json` están en `.gitignore`: se **regeneran** en cada build.
 
 ## Requisitos
 
@@ -69,6 +70,14 @@ Makefile            index · build · serve · check · clean
 3. Añade una tabla `words(url, n)` con el número de palabras de cada post y muestra el total en el pie.
 4. Cambia la búsqueda para ordenar los resultados por número de coincidencias (sigue siendo una función pura).
 5. Despliega `public/` con `rsync` a tu VPS o con GitHub Pages. ¿Qué proceso corre en el servidor? (Ninguno de tuyos.)
+
+## Cambios realizados
+
+- **Ejercicio 1 (etiqueta `sql`):** añadida la etiqueta `sql` en `content/posts/sqlite-en-build-time.md`; al ejecutar `make index`, SQLite recalcula el `GROUP BY tag` y actualiza `data/tags.json` en la portada.
+- **Ejercicio 2 (flag `--drafts`):** `hugo server -D` publica borradores porque Hugo recibe `-D`, pero la búsqueda lee `static/search.json`, generado por `tools/index.py`, que descartaba los ficheros con `draft: true`. Se ha añadido `python3 tools/index.py --drafts` para incluirlos en el índice cuando se prueban borradores.
+- **Ejercicio 3 (conteo de palabras en SQLite):** añadida la tabla `words(url, n)` y la consulta `Q_WORDS` en `tools/index.py` para exportar `data/words.json` (`SUM(n)`), que `layouts/partials/footer.html` muestra en el pie mediante `hugo.Data.words`. Al igual que `data/tags.json`, `data/words.json` se regenera en cada build (está en `.gitignore`, `make check` y `make clean`).
+- **Ejercicio 4 (búsqueda por relevancia):** actualizadas las funciones puras en `static/search.js` (`countOccurrences` y `score`) para ordenar los resultados por puntuación ponderada (coincidencias en título ×3, etiquetas ×2 y cuerpo ×1).
+- **Portabilidad del `Makefile`:** los targets `build` y `serve` invocan `hugo` desde el `PATH` en lugar de una ruta local fija.
 
 ## Límites a propósito (KISS)
 
